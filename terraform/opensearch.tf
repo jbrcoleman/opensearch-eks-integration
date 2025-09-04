@@ -1,6 +1,6 @@
 resource "aws_opensearch_domain" "main" {
   domain_name    = var.opensearch_domain_name
-  engine_version = "OpenSearch_2.5"
+  engine_version = "OpenSearch_2.19"
 
   cluster_config {
     instance_type  = var.opensearch_instance_type
