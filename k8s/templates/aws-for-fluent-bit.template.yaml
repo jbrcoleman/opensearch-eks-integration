@@ -43,64 +43,111 @@ data:
   application-log.conf: |
     [INPUT]
         Name                tail
-        Tag                 application.*
-        Exclude_Path        /var/log/containers/cloudwatch-agent*, /var/log/containers/fluent-bit*, /var/log/containers/aws-node*, /var/log/containers/kube-proxy*
+        Tag                 rust-app
+        Path                /var/log/containers/*rust-app*.log
+        Docker_Mode         On
+        Docker_Mode_Flush   5
+        Docker_Mode_Parser  container_firstline
+        Parser              docker
+        DB                  /var/fluent-bit/state/flb_rust_app.db
+        Mem_Buf_Limit       25MB
+        Skip_Long_Lines     On
+        Refresh_Interval    10
+        Read_from_Head      Off
+
+    [INPUT]
+        Name                tail
+        Tag                 python-app
+        Path                /var/log/containers/*python-app*.log
+        Docker_Mode         On
+        Docker_Mode_Flush   5
+        Docker_Mode_Parser  container_firstline
+        Parser              docker
+        DB                  /var/fluent-bit/state/flb_python_app.db
+        Mem_Buf_Limit       25MB
+        Skip_Long_Lines     On
+        Refresh_Interval    10
+        Read_from_Head      Off
+
+    [INPUT]
+        Name                tail
+        Tag                 log-generator
+        Path                /var/log/containers/*log-generator*.log
+        Docker_Mode         On
+        Docker_Mode_Flush   5
+        Docker_Mode_Parser  container_firstline
+        Parser              docker
+        DB                  /var/fluent-bit/state/flb_log_generator.db
+        Mem_Buf_Limit       25MB
+        Skip_Long_Lines     On
+        Refresh_Interval    10
+        Read_from_Head      Off
+
+    [INPUT]
+        Name                tail
+        Tag                 system-apps
+        Exclude_Path        /var/log/containers/cloudwatch-agent*, /var/log/containers/fluent-bit*, /var/log/containers/aws-node*, /var/log/containers/kube-proxy*, /var/log/containers/*rust-app*, /var/log/containers/*python-app*, /var/log/containers/*log-generator*
         Path                /var/log/containers/*.log
         Docker_Mode         On
         Docker_Mode_Flush   5
         Docker_Mode_Parser  container_firstline
         Parser              docker
-        DB                  /var/fluent-bit/state/flb_container.db
+        DB                  /var/fluent-bit/state/flb_system_apps.db
         Mem_Buf_Limit       50MB
-        Skip_Long_Lines     On
-        Refresh_Interval    10
-        Rotate_Wait         30
-        storage.type        filesystem
-        Read_from_Head      Off
-
-    [INPUT]
-        Name                tail
-        Tag                 application.*
-        Path                /var/log/containers/fluent-bit*
-        Parser              docker
-        DB                  /var/fluent-bit/state/flb_log.db
-        Mem_Buf_Limit       5MB
-        Skip_Long_Lines     On
-        Refresh_Interval    10
-        Read_from_Head      Off
-
-    [INPUT]
-        Name                tail
-        Tag                 application.*
-        Path                /var/log/containers/cloudwatch-agent*
-        Docker_Mode         On
-        Docker_Mode_Flush   5
-        Docker_Mode_Parser  cwagent_firstline
-        Parser              docker
-        DB                  /var/fluent-bit/state/flb_cwagent.db
-        Mem_Buf_Limit       25MB
         Skip_Long_Lines     On
         Refresh_Interval    10
         Read_from_Head      Off
 
     [FILTER]
         Name                kubernetes
-        Match               application.*
+        Match               *
         Kube_URL            https://kubernetes.default.svc:443
-        Kube_Tag_Prefix     application.var.log.containers.
         Merge_Log           On
         Merge_Log_Key       log_processed
         K8S-Logging.Parser  On
         K8S-Logging.Exclude Off
-        Labels              Off
+        Labels              On
         Annotations         Off
+
+    [FILTER]
+        Name                modify
+        Match               *
+        Add                 log_type application
+        Add                 cluster_name ${CLUSTER_NAME}
 
     [OUTPUT]
         Name                cloudwatch_logs
-        Match               application.*
+        Match               rust-app
         region              ${AWS_REGION}
-        log_group_name      /aws/containerinsights/${CLUSTER_NAME}/application
-        log_stream_prefix   fluent-bit-
+        log_group_name      /eks/${CLUSTER_NAME}/apps/rust-app
+        log_stream_prefix   rust-
+        auto_create_group   true
+        extra_user_agent    container-insights
+
+    [OUTPUT]
+        Name                cloudwatch_logs
+        Match               python-app
+        region              ${AWS_REGION}
+        log_group_name      /eks/${CLUSTER_NAME}/apps/python-app
+        log_stream_prefix   python-
+        auto_create_group   true
+        extra_user_agent    container-insights
+
+    [OUTPUT]
+        Name                cloudwatch_logs
+        Match               log-generator
+        region              ${AWS_REGION}
+        log_group_name      /eks/${CLUSTER_NAME}/apps/log-generator
+        log_stream_prefix   test-
+        auto_create_group   true
+        extra_user_agent    container-insights
+
+    [OUTPUT]
+        Name                cloudwatch_logs
+        Match               system-apps
+        region              ${AWS_REGION}
+        log_group_name      /eks/${CLUSTER_NAME}/apps/system
+        log_stream_prefix   sys-
         auto_create_group   true
         extra_user_agent    container-insights
 
@@ -144,12 +191,18 @@ data:
         Match               dataplane.*
         imds_version        v1
 
+    [FILTER]
+        Name                modify
+        Match               dataplane.*
+        Add                 log_type dataplane
+        Add                 cluster_name ${CLUSTER_NAME}
+
     [OUTPUT]
         Name                cloudwatch_logs
         Match               dataplane.*
         region              ${AWS_REGION}
-        log_group_name      /aws/containerinsights/${CLUSTER_NAME}/dataplane
-        log_stream_prefix   fluent-bit-
+        log_group_name      /eks/${CLUSTER_NAME}/system/dataplane
+        log_stream_prefix   dataplane-
         auto_create_group   true
         extra_user_agent    container-insights
 
@@ -192,12 +245,18 @@ data:
         Match               host.*
         imds_version        v1
 
+    [FILTER]
+        Name                modify
+        Match               host.*
+        Add                 log_type host
+        Add                 cluster_name ${CLUSTER_NAME}
+
     [OUTPUT]
         Name                cloudwatch_logs
         Match               host.*
         region              ${AWS_REGION}
-        log_group_name      /aws/containerinsights/${CLUSTER_NAME}/host
-        log_stream_prefix   fluent-bit-
+        log_group_name      /eks/${CLUSTER_NAME}/system/host
+        log_stream_prefix   host-
         auto_create_group   true
         extra_user_agent    container-insights
 

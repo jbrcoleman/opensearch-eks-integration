@@ -145,7 +145,7 @@ spec:
     spec:
       containers:
         - name: cloudwatch-agent
-          image: amazon/cloudwatch-agent:1.247359.0b251908
+          image: amazon/cloudwatch-agent:1.300057.1b1167
           ports:
             - containerPort: 8125
               hostPort: 8125

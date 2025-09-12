@@ -251,18 +251,6 @@ kubectl logs -n amazon-cloudwatch -l k8s-app=fluent-bit
 kubectl describe ingress
 ```
 
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
 ## 🔗 Useful Links
 
 - [Amazon EKS Documentation](https://docs.aws.amazon.com/eks/)
